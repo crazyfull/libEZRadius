@@ -55,7 +55,7 @@ The asynchronous API is designed to be driven by an existing reactor. `EZRadiusS
 ### Server
 
 - `EZRadiusServer`: UDP listeners on Authentication and Accounting ports (IPv4, IPv6, or dual stack); optional RADIUS over TCP, RadSec (TLS) and RADIUS over DTLS (see [Transports](#transports)).
-- Per-NAS shared secrets (`EZRASList`) and IPv4/IPv6 NAS addresses; unknown senders are dropped silently.
+- Per-NAS shared secrets (`EZRASList`) and IPv4/IPv6 NAS addresses; unknown senders are dropped silently. `SetDefaultRAS(secret)` adds an "any address" (0.0.0.0) entry whose secret serves every sender that has no entry of its own (exact entries win).
 - Request validation before the application callback: packet structure, Request Authenticator where applicable, and Message-Authenticator according to packet type and configuration.
 - Duplicate request detection: a duplicate is not processed twice; the cached response is sent again.
 - Automatic Status-Server answers.

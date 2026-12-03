@@ -38,6 +38,7 @@ struct RASItem{
 class EZRASList
 {
     std::unordered_map<std::string, std::shared_ptr<RASItem>> m_map;     // key: 16 byte address (IPv4-mapped)
+    std::shared_ptr<RASItem> m_default;                                  // answers every address that has no entry of its own
 
 public:
     EZRASList() = default;
@@ -50,15 +51,22 @@ public:
     bool SetRAS(const char*Secret, const char *IPAddress);
     bool SetRAS(const char*Secret, in_addr_t IPAddress);
 
+    // Default RAS ("any address", 0.0.0.0): its secret is used for every sender that has no entry of its own.
+    // Exact entries always win. false: empty / too long secret (the default stays as it was).
+    bool SetDefaultRAS(const char *Secret);
+    void ClearDefaultRAS() { m_default.reset(); }
+    bool hasDefaultRAS() const { return m_default != nullptr; }
+
     std::shared_ptr<RASItem> GetRASByIP(uint32_t IPAddress) const;
     std::shared_ptr<RASItem> GetRASByIP(const char *IPAddress) const;
-    std::shared_ptr<RASItem> GetRAS(const struct sockaddr *address) const;     // IPv4 or IPv6 sender address
+    // IPv4 or IPv6 sender address: the exact entry, else the default RAS (if one is set), else null
+    std::shared_ptr<RASItem> GetRAS(const struct sockaddr *address) const;
     bool removeRASByIP(uint32_t IPAddress);
     bool removeRASByIP(const char *IPAddress);
     bool isExist(in_addr_t IPAddress) const;
     bool isExist(const char *IPAddress) const;
     size_t count() const { return m_map.size(); }
-    void clear() { m_map.clear(); }
+    void clear() { m_map.clear(); m_default.reset(); }
 };
 
 #endif // EZRASLIST_H

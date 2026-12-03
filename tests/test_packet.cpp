@@ -1,6 +1,8 @@
 #include "RadiusPacket.h"
 #include "RadiusSecret.h"
 #include "md5.h"
+#include "EZRASList.h"
+#include <arpa/inet.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -168,10 +170,34 @@ static void test_vsa()
     CHECK(v.valid && v.intValue == 14988);
 }
 
+static void test_default_ras()
+{
+    EZRASList list;
+    struct sockaddr_in a = {}, b = {};
+    a.sin_family = b.sin_family = AF_INET;
+    inet_pton(AF_INET, "10.0.0.1", &a.sin_addr);
+    inet_pton(AF_INET, "10.0.0.2", &b.sin_addr);
+
+    CHECK(!list.GetRAS((const sockaddr*)&a));
+    CHECK(!list.SetDefaultRAS(""));
+    CHECK(list.SetDefaultRAS("any-secret"));
+    CHECK(list.hasDefaultRAS());
+    CHECK(list.GetRAS((const sockaddr*)&a) && list.GetRAS((const sockaddr*)&b));
+
+    CHECK(list.AddRAS("exact-secret", "10.0.0.1"));
+    std::shared_ptr<RASItem> exact = list.GetRAS((const sockaddr*)&a);
+    std::shared_ptr<RASItem> any = list.GetRAS((const sockaddr*)&b);
+    CHECK(exact && any && exact.get() != any.get());      // the exact entry wins over the default
+    CHECK(list.GetRASByIP("10.0.0.2") == nullptr);        // the by-address lookups stay exact
+
+    list.ClearDefaultRAS();
+    CHECK(!list.GetRAS((const sockaddr*)&b) && list.GetRAS((const sockaddr*)&a));
+}
+
 int main()
 {
     test_md5_hmac(); test_rfc2865_pap_vector(); test_secret(); test_pap_roundtrip(); test_malformed();
-    test_limits(); test_response_auth(); test_accounting_auth(); test_vsa();
+    test_limits(); test_response_auth(); test_accounting_auth(); test_vsa(); test_default_ras();
     printf(g_fail ? "FAILED (%d)\n" : "all packet tests passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

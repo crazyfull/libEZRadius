@@ -109,7 +109,16 @@ std::shared_ptr<RASItem> EZRASList::GetRAS(const struct sockaddr *address) const
     if(key.empty())
         return nullptr;
     auto it = m_map.find(key);
-    return it == m_map.end() ? nullptr : it->second;
+    return it == m_map.end() ? m_default : it->second;
+}
+
+bool EZRASList::SetDefaultRAS(const char *Secret)
+{
+    auto item = std::make_shared<RASItem>(Secret, std::string("0.0.0.0"));
+    if(item->Secret.isEmpty())
+        return false;
+    m_default = std::move(item);
+    return true;
 }
 
 bool EZRASList::removeRASByIP(uint32_t IPAddress)
