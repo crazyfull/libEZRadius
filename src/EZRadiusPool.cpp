@@ -116,7 +116,9 @@ private:
 
     PoolTcp *m_tcp = nullptr;
     PoolUdp *m_udp = nullptr;
+#ifdef EZRADIUS_HAS_TLS
     std::unique_ptr<EZTLSEngine> m_tls;
+#endif
     EZStreamFramer m_framer;
     bool m_r11 = false;
     struct sockaddr_storage m_server;
@@ -315,12 +317,16 @@ bool EZPoolLink::writeRaw(const uint8_t *data, size_t len)
 
 bool EZPoolLink::flushTls()
 {
+#ifdef EZRADIUS_HAS_TLS
     if(!m_tls)
         return false;
     for(const std::string &chunk : m_tls->takeOutput())
         if(!writeRaw((const uint8_t*)chunk.data(), chunk.size()))
             return false;
     return true;
+#else
+    return false;
+#endif
 }
 
 bool EZPoolLink::sendSlot(int id)
@@ -331,6 +337,7 @@ bool EZPoolLink::sendSlot(int id)
     s.attempt++;
     s.sent = true;
     m_pool->m_sent++;
+#ifdef EZRADIUS_HAS_TLS
     bool ok;
     std::string wire;
     if(m_tls){
@@ -344,6 +351,7 @@ bool EZPoolLink::sendSlot(int id)
         }
         return ok && flushTls();
     }
+#endif
     return writeRaw(pkt, len);
 }
 
@@ -366,7 +374,9 @@ void EZPoolLink::closeIo()
         m_udp->close();
         m_udp = nullptr;
     }
+#ifdef EZRADIUS_HAS_TLS
     m_tls.reset();
+#endif
     m_framer.clear();
     m_wbuf.clear();
     m_tokens.clear();
@@ -521,8 +531,8 @@ void EZPoolLink::tcpData(const uint8_t *data, size_t len)
 {
     Batch batchGuard(this);
     m_lastRx = nowMs();
-    if(m_tls){
 #ifdef EZRADIUS_HAS_TLS
+    if(m_tls){
         const bool ok = m_tls->feed(data, len);
         flushTls();
         if(!ok){
@@ -542,8 +552,9 @@ void EZPoolLink::tcpData(const uint8_t *data, size_t len)
             const std::string plain = m_tls->takePlain();
             m_framer.append((const uint8_t*)plain.data(), plain.size());
         }
+    }else
 #endif
-    }else{
+    {
         m_framer.append(data, len);
     }
     if(m_state == State::Up)
@@ -615,12 +626,12 @@ void EZPoolLink::udpData(const uint8_t *data, size_t len, const struct sockaddr 
        || memcmp(a, b, 16) != 0 || ezaddr::portOf(from) != (uint16_t)m_port)
         return;
     m_lastRx = nowMs();
+#ifdef EZRADIUS_HAS_TLS
     if(!m_tls){
         if(m_state == State::Up)
             response(data, len);
         return;
     }
-#ifdef EZRADIUS_HAS_TLS
     const bool ok = m_tls->feed(data, len);
     flushTls();
     if(!ok){
@@ -641,6 +652,9 @@ void EZPoolLink::udpData(const uint8_t *data, size_t len, const struct sockaddr 
                 return;
         }
     }
+#else
+    if(m_state == State::Up)
+        response(data, len);
 #endif
 }
 
