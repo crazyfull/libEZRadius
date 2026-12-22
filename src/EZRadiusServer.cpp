@@ -400,9 +400,12 @@ public:
         owner->m_conns.push_back(this);
         channel = std::make_shared<EZStreamChannel>(link, accounting);
         // the handshake has to finish quickly; the idle timeout applies afterwards
+#ifdef EZRADIUS_HAS_TLS
         if(tls)
             setIdleTimeout(15);
-        else if(owner->m_IdleTimeoutSec > 0)
+        else
+#endif
+        if(owner->m_IdleTimeoutSec > 0)
             setIdleTimeout((uint32_t)owner->m_IdleTimeoutSec);
     }
 
