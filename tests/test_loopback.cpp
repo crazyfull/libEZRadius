@@ -227,7 +227,7 @@ int main()
             RadiusPacket r; r.setSecret(&sec);
             CHECK(r.setRawData((const char*)d, (int)n));
             (*replies)++;
-            if(*replies == 1){
+            if(*replies <= 2){
                 CHECK(r.getCode() == DISCONNECT_ACK);
                 CHECK(r.getAttribute(USER_NAME).strValue == "alice");
             }else{
@@ -237,15 +237,21 @@ int main()
             }
         };
         RadiusSecret sec(SECRET);
-        auto sendReq = [&](unsigned char code, const char *secretToUse){
+        auto sendReq = [&](unsigned char code, const char *secretToUse, bool messageAuthenticator = false){
             RadiusSecret use(secretToUse);
             RadiusPacket p(code); p.setSecret(&use);
             RadiusAttribute a; p.addAttribute(D_ATTR_USER_NAME, a); a.setString("alice");
+            if(messageAuthenticator){    // as a server that follows BlastRADIUS sends it: signed with a zero Request Authenticator
+                const unsigned char zero[D_AUTHENTICATOR_LENGTH] = {};
+                p.setAuthenticator(zero);
+                CHECK(p.addMessageAuthenticator() && p.signMessageAuthenticator());
+            }
             p.accountingRequestAuthenticator();
             peer->send(p.getRawData(), p.getLength());
         };
         sendReq(DISCONNECT_REQUEST, "bad-secret");      // dropped: bad Request Authenticator
         sendReq(DISCONNECT_REQUEST, SECRET);            // ack
+        sendReq(DISCONNECT_REQUEST, SECRET, true);      // ack: with a Message-Authenticator
         sendReq(COA_REQUEST, SECRET);                   // nak
         (void)coaSeen;
     });
@@ -327,7 +333,7 @@ int main()
     reactor.post([]{ runNext(); });
     reactor.run(g_stop);
 
-    CHECK(coaSeen == 4);
+    CHECK(coaSeen == 5);
     CHECK(g_acctSeen == 1);
     g_clients.clear();
     printf(g_fail ? "FAILED (%d)\n" : "all loopback tests passed\n", g_fail);
