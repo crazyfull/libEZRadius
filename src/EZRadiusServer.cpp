@@ -210,7 +210,11 @@ bool EZRadiusServer::processPacket(const uint8_t *data, size_t len, const struct
 
     // Message-Authenticator (RFC 3579, BlastRADIUS); mandatory in Status-Server (RFC 5997) except in RADIUS/1.1
     if(hasMA){
-        if(!request.verifyMessageAuthenticator()){
+        // In an Accounting / CoA / Disconnect request the HMAC is computed with a zero Request Authenticator (the real one is made
+        // afterwards from the whole packet: RFC 5176 3.4); in every other request with the Request Authenticator of the packet.
+        static const unsigned char zeroAuthenticator[D_AUTHENTICATOR_LENGTH] = {};
+        const bool zero = !radius11 && (code == ACCOUNTING_REQUEST || code == DISCONNECT_REQUEST || code == COA_REQUEST);
+        if(!request.verifyMessageAuthenticator(zero ? zeroAuthenticator : nullptr)){
             NR_LOG(netrector::LOG_WARN, "EZRadiusServer: bad Message-Authenticator, packet dropped");
             return false;
         }
