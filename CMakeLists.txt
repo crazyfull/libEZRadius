@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.14)
 
 project(libEZRadius
-    VERSION 2.0.0
+    VERSION 2.1.0
     DESCRIPTION "Asynchronous RADIUS client / server / CoA library on netRector"
     LANGUAGES CXX)
 
